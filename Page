@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Importer — Framer Component Preview</title>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/react.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/react-dom.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/framer-motion/10.16.4/framer-motion.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@300;400&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html {
+      font-size: 16px;
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      font-family: 'Geist', -apple-system, sans-serif;
+      background: #f6f4f0;
+      color: #0a0f1a;
+      line-height: 1.65;
+      overflow-x: hidden;
+    }
+    #root {
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+    const { motion, AnimatePresence } = window.FramerMotion;
+
+    // ========== DESIGN TOKENS ==========
+    const designTokens = {
+      colors: {
+        ink: '#0a0f1a',
+        petroleum: '#0d2438',
+        surface: '#f6f4f0',
+        surfaceWarm: '#ede9e3',
+        surfaceCool: '#e8eaed',
+        gold: '#b8965a',
+        goldMuted: '#c4a97240',
+        slate: '#4a5568',
+        mist: '#8a9bb0',
+        white: '#ffffff',
+        rule: '#d1cdc6',
+        ruleLight: '#e5e2dc',
+        accentBlue: '#1a3a5c',
+        signalGreen: '#2d6a4f',
+        analysisIndigo: '#312e81',
+        reportBurgundy: '#6b2137',
+        frameworkSlate: '#374151',
+      },
+      fonts: {
+        serif: "'Instrument Serif', serif",
+        sans: "'Geist', -apple-system, sans-serif",
+        mono: "'Geist Mono', monospace",
+      },
+      spacing: {
+        xs: 8,
+        sm: 16,
+        md: 24,
+        lg: 32,
+        xl: 48,
+        xxl: 64,
+        xxxl: 80,
+      },
+      transitions: {
+        fast: 0.25,
+        normal: 0.3,
+        slow: 0.6,
+        slowest: 0.8,
+      },
+    };
+
+    // ========== ANIMATION VARIANTS ==========
+    const fadeUpVariants = {
+      hidden: { opacity: 0, y: 16 },
+      visible: (delay = 0) => ({
+        opacity: 1,
+        y: 0,
+        transition: {
+          duration: designTokens.transitions.slowest,
+          ease: 'easeOut',
+          delay,
+        },
+      }),
+    };
+
+    const revealVariants = {
+      hidden: { opacity: 0, y: 20 },
+      visible: (delay = 0) => ({
+        opacity: 1,
+        y: 0,
+        transition: {
+          duration: designTokens.transitions.slow,
+          ease: 'easeOut',
+          delay,
+        },
+      }),
+    };
+
+    // ========== SHARED COMPONENTS ==========
+
+    const SectionTitle = ({ label, title, desc }) => (
+      <div
+        style={{
+          paddingBottom: designTokens.spacing.xl,
+          borderBottom: `1px solid ${designTokens.colors.rule}`,
+          marginBottom: designTokens.spacing.lg,
+        }}
+      >
+        <motion.div
+          style={{
+            fontFamily: designTokens.fonts.mono,
+            fontSize: 10,
+            letterSpacing: '0.2em',
+            textTransform: 'uppercase',
+            color: designTokens.colors.gold,
+            marginBottom: designTokens.spacing.md,
+          }}
+          custom={0}
+          variants={revealVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.3 }}
+        >
+          {label}
+        </motion.div>
+        <motion.h2
+          style={{
+            fontFamily: designTokens.fonts.serif,
+            fontSize: 'clamp(32px, 4vw, 48px)',
+            fontWeight: 400,
+            color: designTokens.colors.petroleum,
+            lineHeight: 1.1,
+            marginBottom: designTokens.spacing.md,
+          }}
+          custom={0.1}
+          variants={revealVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.3 }}
+        >
+          {title}
+        </motion.h2>
+        <motion.p
+          style={{
+            fontSize: 15,
+            fontWeight: 300,
+            color: designTokens.colors.slate,
+            maxWidth: 520,
+            lineHeight: 1.7,
+          }}
+          custom={0.2}
+          variants={revealVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.3 }}
+        >
+          {desc}
+        </motion.p>
+      </div>
+    );
+
+    const EntryTypeTag = ({ type }) => {
+      const typeConfig = {
+        signal: { bg: '#2d6a4f15', color: designTokens.colors.signalGreen, label: 'Signal' },
+        analysis: { bg: '#312e8115', color: designTokens.colors.analysisIndigo, label: 'Analysis' },
+        report: { bg: '#6b213715', color: designTokens.colors.reportBurgundy, label: 'Report' },
+        framework: { bg: '#37415115', color: designTokens.colors.frameworkSlate, label: 'Framework' },
+      };
+
+      const config = typeConfig[type];
+      return (
+        <div
+          style={{
+            fontFamily: designTokens.fonts.mono,
+            fontSize: 9,
+            letterSpacing: '0.12em',
+            textTransform: 'uppercase',
+            padding: '4px 10px',
+            borderRadius: 2,
+            display: 'inline-block',
+            width: 'fit-content',
+            background: config.bg,
+            color: config.color,
+          }}
+        >
+          {config.label}
+        </div>
+      );
+    };
+
+    // ========== PAGES ==========
+
+    const HomePage = ({ animationDuration, onNavigate }) => {
+      return (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <section
+            style={{
+              minHeight: '100vh',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              paddingTop: 64,
+              position: 'relative',
+            }}
+          >
+            <div
+              style={{
+                maxWidth: 1200,
+                margin: '0 auto',
+                padding: `0 clamp(24px, 4vw, 64px)`,
+                width: '100%',
+              }}
+            >
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: 80,
+                  alignItems: 'center',
+                }}
+              >
+                <div>
+                  <motion.div
+                    style={{
+                      fontFamily: designTokens.fonts.mono,
+                      fontSize: 10,
+                      fontWeight: 400,
+                      letterSpacing: '0.2em',
+                      textTransform: 'uppercase',
+                      color: designTokens.colors.gold,
+                      marginBottom: designTokens.spacing.xl,
+                    }}
+                    custom={0.2}
+                    variants={fadeUpVariants}
+                    initial="hidden"
+                    animate="visible"
+                  >
+                    Est. 2025 — Guadalajara
+                  </motion.div>
+
+                  <motion.h1
+                    style={{
+                      fontFamily: designTokens.fonts.serif,
+                      fontSize: 'clamp(48px, 6vw, 80px)',
+                      fontWeight: 400,
+                      lineHeight: 1,
+                      letterSpacing: '-0.02em',
+                      color: designTokens.colors.petroleum,
+                      marginBottom: designTokens.spacing.lg,
+                    }}
+                    custom={0.35}
+                    variants={fadeUpVariants}
+                    initial="hidden"
+                    animate="visible"
+                  >
+                    The<br />Importer
+                  </motion.h1>
+
+                  <motion.p
+                    style={{
+                      fontFamily: designTokens.fonts.serif,
+                      fontSize: 'clamp(18px, 2vw, 22px)',
+                      fontWeight: 400,
+                      fontStyle: 'italic',
+                      color: designTokens.colors.mist,
+                      lineHeight: 1.5,
+                      marginBottom: designTokens.spacing.xl,
+                    }}
+                    custom={0.5}
+                    variants={fadeUpVariants}
+                    initial="hidden"
+                    animate="visible"
+                  >
+                    Intelligence for International Trade
+                  </motion.p>
+
+                  <motion.p
+                    style={{
+                      fontFamily: designTokens.fonts.sans,
+                      fontSize: 15,
+                      fontWeight: 300,
+                      color: designTokens.colors.slate,
+                      lineHeight: 1.75,
+                      maxWidth: 440,
+                    }}
+                    custom={0.65}
+                    variants={fadeUpVariants}
+                    initial="hidden"
+                    animate="visible"
+                  >
+                    Strategic analysis of global commerce, supply chains, customs regulation and the economic structures behind cross-border trade.
+                  </motion.p>
+                </div>
+
+                <motion.div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 0,
+                  }}
+                  custom={0.8}
+                  variants={fadeUpVariants}
+                  initial="hidden"
+                  animate="visible"
+                >
+                  {[
+                    {
+                      label: 'Focus',
+                      value: 'International trade, customs valuation, regulatory risk, supply chain architecture',
+                    },
+                    {
+                      label: 'Approach',
+                      value: 'Strategic analysis derived from operational experience in global commerce',
+                    },
+                    {
+                      label: 'Format',
+                      value: 'Signals, Analysis, Reports, Frameworks — four depths of intelligence',
+                    },
+                    {
+                      label: 'Origin',
+                      value: 'Founded by Alejandro Santa Cruz',
+                    },
+                  ].map((metric, i) => (
+                    <div
+                      key={i}
+                      style={{
+                        padding: `${designTokens.spacing.lg}px 0`,
+                        borderTop: `1px solid ${designTokens.colors.rule}`,
+                        display: 'flex',
+                        alignItems: 'baseline',
+                        gap: designTokens.spacing.sm,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontFamily: designTokens.fonts.mono,
+                          fontSize: 10,
+                          letterSpacing: '0.15em',
+                          textTransform: 'uppercase',
+                          color: designTokens.colors.mist,
+                          width: 100,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {metric.label}
+                      </span>
+                      <span
+                        style={{
+                          fontFamily: designTokens.fonts.serif,
+                          fontSize: 17,
+                          color: designTokens.colors.petroleum,
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        {metric.value}
+                      </span>
+                    </div>
+                  ))}
+                </motion.div>
+              </div>
+
+              <motion.div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(4, 1fr)',
+                  gap: 1,
+                  background: designTokens.colors.rule,
+                  margin: '120px 0 0',
+                }}
+                custom={1}
+                variants={fadeUpVariants}
+                initial="hidden"
+                animate="visible"
+              >
+                {[
+                  {
+                    num: '01',
+                    name: 'Signals',
+                    desc: 'Short strategic observations. Emerging patterns in global trade.',
+                    count: '1–2 per week',
+                  },
+                  {
+                    num: '02',
+                    name: 'Analysis',
+                    desc: 'Deeper editorial analysis of trade structures and regulatory dynamics.',
+                    count: '2–3 per month',
+                  },
+                  {
+                    num: '03',
+                    name: 'Reports',
+                    desc: 'Institutional research. Structured investigations into trade systems.',
+                    count: '2–4 per year',
+                  },
+                  {
+                    num: '04',
+                    name: 'Frameworks',
+                    desc: 'Structural models. When a pattern becomes a repeatable lens.',
+                    count: 'Occasional',
+                  },
+                ].map((item, i) => (
+                  <motion.div
+                    key={i}
+                    onClick={() => onNavigate('entries')}
+                    style={{
+                      background: designTokens.colors.surface,
+                      padding: `${designTokens.spacing.xl}px ${designTokens.spacing.lg}px`,
+                      cursor: 'pointer',
+                      textDecoration: 'none',
+                      color: 'inherit',
+                      position: 'relative',
+                    }}
+                    whileHover={{
+                      background: designTokens.colors.white,
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontFamily: designTokens.fonts.mono,
+                        fontSize: 10,
+                        letterSpacing: '0.15em',
+                        color: designTokens.colors.mist,
+                        marginBottom: designTokens.spacing.md,
+                      }}
+                    >
+                      {item.num}
+                    </div>
+                    <div
+                      style={{
+                        fontFamily: designTokens.fonts.serif,
+                        fontSize: 22,
+                        color: designTokens.colors.petroleum,
+                        marginBottom: designTokens.spacing.sm,
+                      }}
+                    >
+                      {item.name}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 13,
+                        fontWeight: 300,
+                        color: designTokens.colors.slate,
+                        lineHeight: 1.6,
+                      }}
+                    >
+                      {item.desc}
+                    </div>
+                    <div
+                      style={{
+                        fontFamily: designTokens.fonts.mono,
+                        fontSize: 10,
+                        color: designTokens.colors.mist,
+                        marginTop: designTokens.spacing.md,
+                        letterSpacing: '0.1em',
+                      }}
+                    >
+                      {item.count}
+                    </div>
+                    <motion.div
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: 2,
+                        background: designTokens.colors.gold,
+                      }}
+                      initial={{ scaleX: 0 }}
+                      whileHover={{ scaleX: 1 }}
+                      transition={{ duration: 0.4 }}
+                    />
+                  </motion.div>
+                ))}
+              </motion.div>
+            </div>
+          </section>
+        </motion.div>
+      );
+    };
+
+    const EntriesPage = ({ onShowArticle, onNavigate }) => {
+      return (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div
+            style={{
+              maxWidth: 1200,
+              margin: '0 auto',
+              padding: `0 clamp(24px, 4vw, 64px)`,
+            }}
+          >
+            <SectionTitle
+              label="Intelligence Archive"
+              title="Entries"
+              desc="All published intelligence — signals, analysis, reports and frameworks — in reverse chronological order."
+            />
+          </div>
+
+          <motion.div
+            style={{
+              maxWidth: 1200,
+              margin: '0 auto',
+              padding: `0 clamp(24px, 4vw, 64px)`,
+              paddingBottom: designTokens.spacing.xxxl,
+            }}
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.6 }}
+          >
+            <div
+              style={{
+                fontFamily: designTokens.fonts.mono,
+                fontSize: 10,
+                letterSpacing: '0.2em',
+                textTransform: 'uppercase',
+                color: designTokens.colors.gold,
+                marginBottom: designTokens.spacing.md,
+              }}
+            >
+              Editorial Voices
+            </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(4, 1fr)',
+                gap: 1,
+                background: designTokens.colors.rule,
+              }}
+            >
+              {[
+                {
+                  initials: 'A.S.',
+                  title: 'Strategic Opinion',
+                  desc: 'Strategic perspective on trade decisions and economic structure.',
+                },
+                {
+                  initials: 'I.A.',
+                  title: 'Regulatory Analysis',
+                  desc: 'Technical analysis of customs regulation, valuation and compliance risk.',
+                },
+                {
+                  initials: 'T.I.',
+                  title: 'Trade Intelligence',
+                  desc: 'Observations about global manufacturing and geopolitical trade signals.',
+                },
+                {
+                  initials: 'S.C.',
+                  title: 'Supply Chains',
+                  desc: 'Analysis of logistics systems and supply chain architecture.',
+                },
+              ].map((voice, i) => (
+                <div
+                  key={i}
+                  style={{
+                    background: designTokens.colors.surface,
+                    padding: designTokens.spacing.lg,
+                    position: 'relative',
+                  }}
+                >
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: designTokens.spacing.lg,
+                      right: designTokens.spacing.lg,
+                      height: 1,
+                      background: designTokens.colors.goldMuted,
+                    }}
+                  />
+                  <div
+                    style={{
+                      fontFamily: designTokens.fonts.serif,
+                      fontSize: 28,
+                      color: designTokens.colors.petroleum,
+                      marginBottom: designTokens.spacing.sm,
+                    }}
+                  >
+                    {voice.initials}
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: designTokens.fonts.mono,
+                      fontSize: 9,
+                      letterSpacing: '0.15em',
+                      textTransform: 'uppercase',
+                      color: designTokens.colors.gold,
+                      marginBottom: designTokens.spacing.md,
+                    }}
+                  >
+                    {voice.title}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 300,
+                      color: designTokens.colors.slate,
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    {voice.desc}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+
+          <div
+            style={{
+              maxWidth: 1200,
+              margin: '0 auto',
+              padding: `0 clamp(24px, 4vw, 64px)`,
+              paddingBottom: designTokens.spacing.xxxl,
+            }}
+          >
+            {[
+              {
+                id: 'entry01',
+                num: 'Entry 01',
+                type: 'analysis',
+                title: 'Importing is not logistics',
+                excerpt:
+                  'Importing is often treated as a logistical activity. But the real risk of importing rarely lives in the port. It lives inside the company.',
+                voice: 'S.C.',
+                langs: 'EN / ES',
+              },
+              {
+                id: 'entry02',
+                num: 'Entry 02',
+                type: 'analysis',
+                title: 'The illusion of cheap imports',
+                excerpt:
+                  'In international trade, price is seductive. But the lowest price rarely tells the full story. Behind every price there is a structure.',
+                voice: 'S.C.',
+                langs: 'EN / ES',
+              },
+              {
+                id: 'entry03',
+                num: 'Entry 03',
+                type: 'analysis',
+                title: 'The silent power of customs valuation',
+                excerpt:
+                  'Every import begins with a simple document. Inside that document lives a number that seems ordinary: the declared value of the goods.',
+                voice: 'S.C.',
+                langs: 'EN / ES',
+              },
+            ].map((entry, i) => (
+              <motion.div
+                key={i}
+                onClick={() => onShowArticle(entry.id)}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '200px 1fr 140px',
+                  gap: designTokens.spacing.xl,
+                  alignItems: 'start',
+                  padding: `${designTokens.spacing.xl}px 0`,
+                  borderBottom: `1px solid ${designTokens.colors.ruleLight}`,
+                  cursor: 'pointer',
+                  textDecoration: 'none',
+                  color: 'inherit',
+                }}
+                whileHover={{
+                  background: `linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent)`,
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: designTokens.spacing.sm,
+                  }}
+                >
+                  <div
+                    style={{
+                      fontFamily: designTokens.fonts.mono,
+                      fontSize: 10,
+                      letterSpacing: '0.15em',
+                      color: designTokens.colors.mist,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {entry.num}
+                  </div>
+                  <EntryTypeTag type={entry.type} />
+                </div>
+
+                <div>
+                  <motion.h3
+                    style={{
+                      fontFamily: designTokens.fonts.serif,
+                      fontSize: 22,
+                      color: designTokens.colors.petroleum,
+                      lineHeight: 1.3,
+                      marginBottom: designTokens.spacing.sm,
+                    }}
+                    whileHover={{ color: designTokens.colors.ink }}
+                  >
+                    {entry.title}
+                  </motion.h3>
+                  <p
+                    style={{
+                      fontSize: 14,
+                      fontWeight: 300,
+                      color: designTokens.colors.slate,
+                      lineHeight: 1.65,
+                      maxWidth: 520,
+                    }}
+                  >
+                    {entry.excerpt}
+                  </p>
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-end',
+                    gap: designTokens.spacing.sm,
+                  }}
+                >
+                  <div
+                    style={{
+                      fontFamily: designTokens.fonts.mono,
+                      fontSize: 10,
+                      letterSpacing: '0.1em',
+                      color: designTokens.colors.mist,
+                    }}
+                  >
+                    {entry.voice}
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: designTokens.fonts.mono,
+                      fontSize: 9,
+                      color: designTokens.colors.mist,
+                      letterSpacing: '0.08em',
+                      opacity: 0.6,
+                    }}
+                  >
+                    {entry.langs}
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </motion.div>
+      );
+    };
+
+    const ArticlePage = ({ articleId, onBack }) => {
+      const [language, setLanguage] = useState('en');
+
+      const articles = {
+        entry01: {
+          type: 'analysis',
+          title: 'Importing is not logistics',
+          num: 'Entry 01',
+          voice: 'S.C.',
+          role: 'Supply Chains',
+          en: [
+            'Importing is often treated as a logistical activity.',
+            'Containers.',
+            'Freight rates.',
+            'Transit times.',
+            'But the real risk of importing rarely lives in the port.',
+            'It lives inside the company. In the pricing decisions. In the structure of suppliers. In the way value is declared.',
+            'Many companies believe importing is simply buying goods abroad and moving them across borders.',
+            'It is not.',
+            'Importing is a financial decision with regulatory consequences.',
+            'Every invoice carries a valuation.',
+            'Every valuation creates a tax position.',
+            'Every tax position creates exposure.',
+            'Most companies only realize this when the audit arrives.',
+            'By then, the logistics worked perfectly.',
+            'The problem was never the container.',
+            'It was the structure behind it.',
+          ],
+          es: [
+            'La importación suele tratarse como una actividad logística.',
+            'Contenedores.',
+            'Fletes.',
+            'Tiempos de tránsito.',
+            'Pero el verdadero riesgo de importar rara vez vive en el puerto.',
+            'Vive dentro de la empresa. En las decisiones de precio. En la estructura de los proveedores. En la forma en que se declara el valor.',
+            'Muchas empresas creen que importar es simplemente comprar mercancía en el extranjero y moverla a través de una frontera.',
+            'No lo es.',
+            'Importar es una decisión financiera con consecuencias regulatorias.',
+            'Cada factura contiene una valuación.',
+            'Cada valuación crea una posición fiscal.',
+            'Cada posición fiscal crea exposición.',
+            'La mayoría de las empresas solo descubre esto cuando llega la auditoría.',
+            'Para entonces, la logística funcionó perfectamente.',
+            'El problema nunca fue el contenedor.',
+            'Fue la estructura detrás de él.',
+          ],
+        },
+        entry02: {
+          type: 'analysis',
+          title: 'The illusion of cheap imports',
+          num: 'Entry 02',
+          voice: 'S.C.',
+          role: 'Supply Chains',
+          en: [
+            'In international trade, price is seductive.',
+            'A supplier offers a lower quote.',
+            'A competitor claims better costs.',
+            'A purchasing department celebrates the savings.',
+            'On paper, the decision seems obvious. Buy cheaper.',
+            'But in global trade, the lowest price rarely tells the full story.',
+            'Behind every price there is a structure. Production conditions. Supplier incentives. Declared value. Documentation.',
+            'When the pressure to reduce costs becomes too strong, something usually moves somewhere else.',
+            'Sometimes quality moves.',
+            'Sometimes compliance moves.',
+            'Sometimes the declared value moves.',
+            'And when value moves in the wrong direction, risk appears.',
+            'Many companies do not notice this shift. They see a lower invoice. They see better margins.',
+            'But the real cost is simply postponed.',
+            'Because international trade does not forgive structural mistakes.',
+            'Audits arrive.',
+            'Documentation is reviewed.',
+            'Declared values are questioned.',
+            'And suddenly the cheap import becomes the most expensive decision the company ever made.',
+            'Price is important.',
+            'But price without structure is simply an illusion.',
+          ],
+          es: [
+            'En el comercio internacional, el precio es seductor.',
+            'Un proveedor ofrece una cotización más baja.',
+            'Un competidor presume mejores costos.',
+            'Un departamento de compras celebra el ahorro.',
+            'En el papel, la decisión parece obvia. Comprar más barato.',
+            'Pero en el comercio global, el precio más bajo rara vez cuenta toda la historia.',
+            'Detrás de cada precio existe una estructura. Condiciones de producción. Incentivos del proveedor. Valor declarado. Documentación.',
+            'Cuando la presión por reducir costos se vuelve demasiado fuerte, algo suele moverse en algún lugar.',
+            'A veces se mueve la calidad.',
+            'A veces se mueve el cumplimiento.',
+            'A veces se mueve el valor declarado.',
+            'Y cuando el valor se mueve en la dirección incorrecta, aparece el riesgo.',
+            'Muchas empresas no notan ese cambio. Ven una factura más baja. Ven mejores márgenes.',
+            'Pero el costo real simplemente se pospone.',
+            'Porque el comercio internacional no perdona los errores estructurales.',
+            'Llegan las auditorías.',
+            'Se revisa la documentación.',
+            'Se cuestionan los valores declarados.',
+            'Y de pronto la importación barata se convierte en la decisión más cara que la empresa haya tomado.',
+            'El precio es importante.',
+            'Pero el precio sin estructura es simplemente una ilusión.',
+          ],
+        },
+        entry03: {
+          type: 'analysis',
+          title: 'The silent power of customs valuation',
+          num: 'Entry 03',
+          voice: 'S.C.',
+          role: 'Supply Chains',
+          en: [
+            'In international trade, most companies focus on logistics.',
+            'Shipping routes.',
+            'Transit times.',
+            'Freight negotiations.',
+            'But the true center of gravity in an import operation often goes unnoticed.',
+            'Customs valuation.',
+            'Every import begins with a simple document. The invoice.',
+            'Inside that document lives a number that seems ordinary: the declared value of the goods.',
+            'For many companies, that number is treated as a routine administrative detail.',
+            'It is not.',
+            'That number defines the tax base of the import. It shapes the fiscal position of the transaction. And it determines how the operation will be interpreted by customs authorities.',
+            'In other words, it defines risk.',
+            'When companies grow quickly in international trade, purchasing departments tend to focus on one thing: lowering the price.',
+            'But customs authorities focus on something else entirely: understanding the structure behind that price.',
+            'Are the parties related?',
+            'Are there hidden payments?',
+            'Is the value properly constructed?',
+            'These questions rarely appear in the daily conversations inside companies.',
+            'But they appear very clearly in audits.',
+            'By the time the questions arrive, the transaction has already been executed. And the valuation decision has already been made.',
+            'In global trade, the most powerful number in the operation is not the freight rate.',
+            'It is the declared value.',
+          ],
+          es: [
+            'En el comercio internacional, la mayoría de las empresas se concentra en la logística.',
+            'Rutas de envío.',
+            'Tiempos de tránsito.',
+            'Negociaciones de flete.',
+            'Pero el verdadero centro de gravedad de una operación de importación suele pasar desapercibido.',
+            'La valoración aduanera.',
+            'Toda importación comienza con un documento simple. La factura.',
+            'Dentro de ese documento vive un número que parece ordinario: el valor declarado de las mercancías.',
+            'Para muchas empresas, ese número se trata como un detalle administrativo más.',
+            'No lo es.',
+            'Ese número define la base fiscal de la importación. Define la posición tributaria de la operación. Y determina cómo será interpretada por las autoridades aduanales.',
+            'En otras palabras, define el riesgo.',
+            'Cuando las empresas crecen rápidamente en comercio internacional, los departamentos de compras suelen concentrarse en una sola cosa: bajar el precio.',
+            'Pero las autoridades aduanales se concentran en algo completamente distinto: entender la estructura detrás de ese precio.',
+            '¿Las partes están relacionadas?',
+            '¿Existen pagos indirectos?',
+            '¿El valor está correctamente construido?',
+            'Estas preguntas rara vez aparecen en las conversaciones diarias dentro de las empresas.',
+            'Pero aparecen con absoluta claridad en las auditorías.',
+            'Para cuando llegan esas preguntas, la operación ya ocurrió. Y la decisión de valoración ya fue tomada.',
+            'En el comercio global, el número más poderoso de la operación no es el costo del flete.',
+            'Es el valor declarado.',
+          ],
+        },
+      };
+
+      const article = articles[articleId];
+      const content = language === 'en' ? article.en : article.es;
+
+      return (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div
+            style={{
+              maxWidth: 720,
+              margin: '0 auto',
+              padding: `140px clamp(24px, 4vw, 64px) 120px`,
+            }}
+          >
+            <div
+              style={{
+                marginBottom: designTokens.spacing.xxxl,
+                paddingBottom: designTokens.spacing.xl,
+                borderBottom: `1px solid ${designTokens.colors.rule}`,
+              }}
+            >
+              <button
+                onClick={onBack}
+                style={{
+                  fontFamily: designTokens.fonts.mono,
+                  fontSize: 10,
+                  letterSpacing: '0.15em',
+                  textTransform: 'uppercase',
+                  color: designTokens.colors.mist,
+                  textDecoration: 'none',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: designTokens.spacing.sm,
+                  marginBottom: designTokens.spacing.xl,
+                  background: 'none',
+                  border: 'none',
+                  transition: `color ${designTokens.transitions.fast}s`,
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.color = designTokens.colors.petroleum;
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.color = designTokens.colors.mist;
+                }}
+              >
+                ← Back to entries
+              </button>
+
+              <EntryTypeTag type={article.type} />
+
+              <h1
+                style={{
+                  fontFamily: designTokens.fonts.serif,
+                  fontSize: 'clamp(32px, 4vw, 44px)',
+                  fontWeight: 400,
+                  color: designTokens.colors.petroleum,
+                  lineHeight: 1.15,
+                  marginBottom: designTokens.spacing.md,
+                  marginTop: designTokens.spacing.lg,
+                  maxWidth: 600,
+                }}
+              >
+                {article.title}
+              </h1>
+
+              <div
+                style={{
+                  display: 'flex',
+                  gap: designTokens.spacing.xl,
+                  alignItems: 'center',
+                }}
+              >
+                <span
+                  style={{
+                    fontFamily: designTokens.fonts.mono,
+                    fontSize: 10,
+                    letterSpacing: '0.1em',
+                    color: designTokens.colors.mist,
+                  }}
+                >
+                  {article.num}
+                </span>
+                <span
+                  style={{
+                    fontFamily: designTokens.fonts.mono,
+                    fontSize: 10,
+                    letterSpacing: '0.1em',
+                    color: designTokens.colors.mist,
+                  }}
+                >
+                  {article.voice} — {article.role}
+                </span>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'inline-flex',
+                gap: 0,
+                border: `1px solid ${designTokens.colors.rule}`,
+                borderRadius: 3,
+                overflow: 'hidden',
+                marginBottom: designTokens.spacing.xl,
+              }}
+            >
+              {['en', 'es'].map((lang) => (
+                <button
+                  key={lang}
+                  onClick={() => setLanguage(lang)}
+                  style={{
+                    fontFamily: designTokens.fonts.mono,
+                    fontSize: 10,
+                    letterSpacing: '0.1em',
+                    textTransform: 'uppercase',
+                    padding: '8px 16px',
+                    border: 'none',
+                    background:
+                      language === lang
+                        ? designTokens.colors.petroleum
+                        : 'transparent',
+                    color:
+                      language === lang
+                        ? designTokens.colors.white
+                        : designTokens.colors.mist,
+                    cursor: 'pointer',
+                    transition: `all ${designTokens.transitions.fast}s`,
+                  }}
+                >
+                  {lang === 'en' ? 'English' : 'Español'}
+                </button>
+              ))}
+            </div>
+
+            <div
+              style={{
+                maxWidth: 600,
+              }}
+            >
+              {content.map((paragraph, i) => {
+                const isSingleLine =
+                  paragraph.length < 30 &&
+                  (paragraph.startsWith('Every') ||
+                    paragraph.startsWith('A ') ||
+                    paragraph.startsWith('Cada ') ||
+                    paragraph.startsWith('Contenedores') ||
+                    paragraph.startsWith('Audits') ||
+                    paragraph.startsWith('Documentation') ||
+                    paragraph.startsWith('Declared'));
+
+                const isEmphasis =
+                  paragraph.includes('lives inside') ||
+                  paragraph.includes('Vive dentro') ||
+                  paragraph.includes('Behind every price') ||
+                  paragraph.includes('Detrás de cada precio') ||
+                  paragraph.includes('Customs valuation') ||
+                  paragraph.includes('La valoración aduanera') ||
+                  paragraph.includes('That number defines') ||
+                  paragraph.includes('Ese número define');
+
+                return (
+                  <p
+                    key={i}
+                    style={{
+                      fontSize: isEmphasis ? 20 : 16,
+                      fontWeight: isEmphasis ? 400 : 300,
+                      color: designTokens.colors.ink,
+                      lineHeight: isEmphasis ? 1.6 : 1.8,
+                      marginBottom: isSingleLine ? 4 : 20,
+                      fontFamily: isEmphasis ? designTokens.fonts.serif : 'inherit',
+                      fontStyle: isEmphasis ? 'italic' : 'normal',
+                      paddingLeft: isEmphasis ? 24 : 0,
+                      borderLeft: isEmphasis
+                        ? `2px solid ${designTokens.colors.gold}`
+                        : 'none',
+                      marginTop: i === 0 ? 0 : undefined,
+                    }}
+                  >
+                    {paragraph}
+                  </p>
+                );
+              })}
+            </div>
+
+            <div
+              style={{
+                marginTop: designTokens.spacing.xxxl,
+                paddingTop: designTokens.spacing.lg,
+                borderTop: `1px solid ${designTokens.colors.rule}`,
+              }}
+            >
+              <div
+                style={{
+                  fontFamily: designTokens.fonts.mono,
+                  fontSize: 11,
+                  letterSpacing: '0.1em',
+                  color: designTokens.colors.petroleum,
+                  fontWeight: 500,
+                }}
+              >
+                {article.voice}
+              </div>
+              <div
+                style={{
+                  fontFamily: designTokens.fonts.sans,
+                  fontSize: 12,
+                  color: designTokens.colors.mist,
+                  marginTop: 4,
+                }}
+              >
+                {article.role} — The Importer
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      );
+    };
+
+    const SystemPage = () => {
+      return (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div
+            style={{
+              maxWidth: 1200,
+              margin: '0 auto',
+              padding: `0 clamp(24px, 4vw, 64px)`,
+            }}
+          >
+            <SectionTitle
+              label="Operating System"
+              title="Publishing Intelligence"
+              desc="The pipeline, cadence and rules that turn fragmented observations into structured intelligence."
+            />
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: designTokens.spacing.xxxl,
+                paddingBottom: designTokens.spacing.xxxl,
+              }}
+            >
+              <motion.div
+                initial={{ opacity: 0 }}
+                whileInView={{ opacity: 1 }}
+                viewport={{ once: true, amount: 0.3 }}
+                transition={{ duration: 0.6 }}
+              >
+                <div
+                  style={{
+                    fontFamily: designTokens.fonts.mono,
+                    fontSize: 10,
+                    letterSpacing: '0.2em',
+                    textTransform: 'uppercase',
+                    color: designTokens.colors.gold,
+                    marginBottom: designTokens.spacing.md,
+                  }}
+                >
+                  Intelligence Pipeline
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 0,
+                  }}
+                >
+                  {[
+                    {
+                      label: 'Stage 01',
+                      title: 'Signal',
+                      desc: 'A short observation. Written in under 15 minutes.',
+                      cadence: '1–2 per week',
+                      rule: 'If you can state it in one paragraph, it is a Signal.',
+                      color: designTokens.colors.signalGreen,
+                    },
+                    {
+                      label: 'Stage 02',
+                      title: 'Analysis',
+                      desc: 'A Signal that demanded explanation. 500–1500 words.',
+                      cadence: '2–3 per month',
+                      rule: 'If a Signal generates 3+ follow-up questions, it becomes an Analysis.',
+                      color: designTokens.colors.analysisIndigo,
+                    },
+                    {
+                      label: 'Stage 03',
+                      title: 'Report',
+                      desc: 'Multiple Analyses converging on same theme. Written across weeks.',
+                      cadence: '2–4 per year',
+                      rule: 'If 3+ Analyses share a root cause, it becomes a Report.',
+                      color: designTokens.colors.reportBurgundy,
+                    },
+                    {
+                      label: 'Stage 04',
+                      title: 'Framework',
+                      desc: 'A repeatable mental model. When a pattern crystallizes.',
+                      cadence: 'Occasional',
+                      rule: 'If you explain the same structure repeatedly, it is a Framework.',
+                      color: designTokens.colors.frameworkSlate,
+                    },
+                  ].map((stage, i) => (
+                    <div
+                      key={i}
+                      style={{
+                        padding: designTokens.spacing.lg,
+                        border: `1px solid ${designTokens.colors.ruleLight}`,
+                        borderBottom: i === 3 ? `1px solid ${designTokens.colors.ruleLight}` : 'none',
+                        position: 'relative',
+                      }}
+                    >
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          top: 0,
+                          bottom: 0,
+                          width: 3,
+                          background: stage.color,
+                        }}
+                      />
+                      <div
+                        style={{
+                          fontFamily: designTokens.fonts.mono,
+                          fontSize: 10,
+                          letterSpacing: '0.15em',
+                          textTransform: 'uppercase',
+                          color: designTokens.colors.mist,
+                          marginBottom: designTokens.spacing.sm,
+                        }}
+                      >
+                        {stage.label}
+                      </div>
+                      <div
+                        style={{
+                          fontFamily: designTokens.fonts.serif,
+                          fontSize: 20,
+                          color: designTokens.colors.petroleum,
+                          marginBottom: designTokens.spacing.sm,
+                        }}
+                      >
+                        {stage.title}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 300,
+                          color: designTokens.colors.slate,
+                          lineHeight: 1.6,
+                        }}
+                      >
+                        {stage.desc}
+                      </div>
+                      <div
+                        style={{
+                          fontFamily: designTokens.fonts.mono,
+                          fontSize: 10,
+                          color: designTokens.colors.gold,
+                          marginTop: designTokens.spacing.md,
+                          letterSpacing: '0.08em',
+                        }}
+                      >
+                        {stage.cadence}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 400,
+                          color: designTokens.colors.slate,
+                          marginTop: designTokens.spacing.sm,
+                          paddingLeft: designTokens.spacing.md,
+                          borderLeft: `1px solid ${designTokens.colors.rule}`,
+                          fontStyle: 'italic',
+                        }}
+                      >
+                        Rule: {stage.rule}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0 }}
+                whileInView={{ opacity: 1 }}
+                viewport={{ once: true, amount: 0.3 }}
+                transition={{ duration: 0.6 }}
+              >
+                <div
+                  style={{
+                    fontFamily: designTokens.fonts.mono,
+                    fontSize: 10,
+                    letterSpacing: '0.2em',
+                    textTransform: 'uppercase',
+                    color: designTokens.colors.gold,
+                    marginBottom: designTokens.spacing.md,
+                  }}
+                >
+                  Weekly Operating Rhythm
+                </div>
+
+                {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Weekend'].map((day, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      padding: '20px 0',
+                      borderBottom: `1px solid ${designTokens.colors.ruleLight}`,
+                      fontSize: 13,
+                      color: designTokens.colors.slate,
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    <strong style={{ color: designTokens.colors.petroleum }}>{day}</strong>
+                    <div style={{ marginTop: 8, fontSize: 12 }}>
+                      {day === 'Monday' && 'Capture observations • Draft Signal (15 min)'}
+                      {day === 'Tuesday' && 'Edit & publish Signal • Normal operations'}
+                      {day === 'Wednesday' && 'Review backlog • Write Analysis (20 min)'}
+                      {day === 'Thursday' && 'Capture observations • Let ideas develop'}
+                      {day === 'Friday' && 'Draft & publish second Signal • Continue Analysis'}
+                      {day === 'Weekend' && 'Optional deep writing (45 min) • Monthly pattern scan'}
+                    </div>
+                  </div>
+                ))}
+
+                <div
+                  style={{
+                    marginTop: designTokens.spacing.xl,
+                    padding: `${designTokens.spacing.md}px ${designTokens.spacing.lg}px`,
+                    border: `1px solid ${designTokens.colors.ruleLight}`,
+                    background: designTokens.colors.white,
+                  }}
+                >
+                  <div
+                    style={{
+                      fontFamily: designTokens.fonts.mono,
+                      fontSize: 10,
+                      letterSpacing: '0.2em',
+                      textTransform: 'uppercase',
+                      color: designTokens.colors.gold,
+                      marginBottom: designTokens.spacing.sm,
+                    }}
+                  >
+                    Minimum Viable Week
+                  </div>
+                  <p
+                    style={{
+                      fontSize: 14,
+                      fontWeight: 300,
+                      color: designTokens.colors.slate,
+                      lineHeight: 1.7,
+                    }}
+                  >
+                    On a bad week: <strong>one Signal published</strong>. That's it. 52 Signals in a year = a full body of work.
+                  </p>
+                </div>
+              </motion.div>
+            </div>
+          </div>
+        </motion.div>
+      );
+    };
+
+    const AboutPage = () => {
+      return (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div
+            style={{
+              maxWidth: 720,
+              margin: '0 auto',
+              padding: `0 clamp(24px, 4vw, 64px)`,
+            }}
+          >
+            <SectionTitle
+              label="About"
+              title="The Importer"
+              desc=""
+            />
+
+            <motion.div
+              style={{
+                paddingTop: designTokens.spacing.xl,
+              }}
+              initial={{ opacity: 0 }}
+              whileInView={{ opacity: 1 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.6 }}
+            >
+              {[
+                'THE IMPORTER is a publication dedicated to the strategic analysis of international trade.',
+                'Global commerce is often explained through logistics or headlines. But the real structure lies in regulation, supply chains and strategic decisions.',
+                'The perspective comes from direct operational experience — managing imports, navigating customs systems, solving compliance problems.',
+                'Four formats. Four voices. One territory: the structures that shape global trade.',
+              ].map((p, i) => (
+                <p
+                  key={i}
+                  style={{
+                    fontSize: 16,
+                    fontWeight: 300,
+                    color: designTokens.colors.ink,
+                    lineHeight: 1.8,
+                    marginBottom: 20,
+                  }}
+                >
+                  {p}
+                </p>
+              ))}
+            </motion.div>
+
+            <motion.div
+              style={{
+                paddingTop: designTokens.spacing.xl,
+                paddingBottom: designTokens.spacing.xl,
+                borderTop: `1px solid ${designTokens.colors.rule}`,
+              }}
+              initial={{ opacity: 0 }}
+              whileInView={{ opacity: 1 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.6, delay: 0.1 }}
+            >
+              <div
+                style={{
+                  fontFamily: designTokens.fonts.mono,
+                  fontSize: 10,
+                  letterSpacing: '0.2em',
+                  textTransform: 'uppercase',
+                  color: designTokens.colors.gold,
+                  marginBottom: designTokens.spacing.md,
+                }}
+              >
+                Founder
+              </div>
+              <div
+                style={{
+                  fontFamily: designTokens.fonts.serif,
+                  fontSize: 24,
+                  color: designTokens.colors.petroleum,
+                  marginBottom: designTokens.spacing.sm,
+                }}
+              >
+                Alejandro Santa Cruz
+              </div>
+              <p
+                style={{
+                  fontSize: 14,
+                  fontWeight: 300,
+                  color: designTokens.colors.slate,
+                  lineHeight: 1.7,
+                  maxWidth: 520,
+                }}
+              >
+                International trade, logistics, customs compliance and supply chain operations. Guadalajara, Mexico.
+              </p>
+            </motion.div>
+          </div>
+        </motion.div>
+      );
+    };
+
+    // ========== MAIN COMPONENT ==========
+
+    function TheImporter({ currentPageProp = 'home', articleIdProp = 'entry01' }) {
+      const [currentPage, setCurrentPage] = useState(currentPageProp);
+      const [articleId, setArticleId] = useState(articleIdProp);
+      const [scrolled, setScrolled] = useState(false);
+
+      useEffect(() => {
+        const handleScroll = () => {
+          setScrolled(window.scrollY > 40);
+        };
+
+        window.addEventListener('scroll', handleScroll);
+        return () => window.removeEventListener('scroll', handleScroll);
+      }, []);
+
+      useEffect(() => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, [currentPage]);
+
+      return (
+        <div
+          style={{
+            fontFamily: designTokens.fonts.sans,
+            background: designTokens.colors.surface,
+            color: designTokens.colors.ink,
+            lineHeight: 1.65,
+            overflowX: 'hidden',
+          }}
+        >
+          <motion.nav
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              zIndex: 100,
+              padding: `0 clamp(24px, 4vw, 64px)`,
+              height: 64,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              background: designTokens.colors.surface,
+              borderBottom: `1px solid ${designTokens.colors.ruleLight}`,
+            }}
+            animate={{
+              background: scrolled ? 'rgba(246, 244, 240, 0.85)' : designTokens.colors.surface,
+            }}
+            transition={{ duration: designTokens.transitions.normal }}
+          >
+            <div
+              style={{
+                fontFamily: designTokens.fonts.sans,
+                fontWeight: 600,
+                fontSize: 11,
+                letterSpacing: '0.18em',
+                textTransform: 'uppercase',
+                color: designTokens.colors.petroleum,
+              }}
+            >
+              THE IMPORTER
+            </div>
+            <ul
+              style={{
+                display: 'flex',
+                gap: designTokens.spacing.lg,
+                listStyle: 'none',
+              }}
+            >
+              {['home', 'entries', 'system', 'about'].map((page) => (
+                <li key={page}>
+                  <motion.button
+                    onClick={() => setCurrentPage(page)}
+                    style={{
+                      fontFamily: designTokens.fonts.sans,
+                      fontSize: 11,
+                      fontWeight: 500,
+                      letterSpacing: '0.12em',
+                      textTransform: 'uppercase',
+                      color:
+                        currentPage === page
+                          ? designTokens.colors.petroleum
+                          : designTokens.colors.slate,
+                      textDecoration: 'none',
+                      position: 'relative',
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      transition: `color ${designTokens.transitions.fast}s`,
+                      padding: 0,
+                    }}
+                    whileHover={{
+                      color: designTokens.colors.petroleum,
+                    }}
+                  >
+                    {page.charAt(0).toUpperCase() + page.slice(1)}
+                    {currentPage === page && (
+                      <motion.div
+                        layoutId="underline"
+                        style={{
+                          position: 'absolute',
+                          bottom: -4,
+                          left: 0,
+                          right: 0,
+                          height: 1,
+                          background: designTokens.colors.petroleum,
+                        }}
+                        transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+                      />
+                    )}
+                  </motion.button>
+                </li>
+              ))}
+            </ul>
+          </motion.nav>
+
+          <div style={{ paddingTop: 64 }}>
+            <AnimatePresence mode="wait">
+              {currentPage === 'home' && (
+                <HomePage
+                  key="home"
+                  animationDuration={0.8}
+                  onNavigate={(page) => setCurrentPage(page)}
+                />
+              )}
+              {currentPage === 'entries' && (
+                <EntriesPage
+                  key="entries"
+                  onShowArticle={(id) => {
+                    setArticleId(id);
+                    setCurrentPage('article');
+                  }}
+                  onNavigate={(page) => setCurrentPage(page)}
+                />
+              )}
+              {currentPage === 'article' && (
+                <ArticlePage
+                  key="article"
+                  articleId={articleId}
+                  onBack={() => setCurrentPage('entries')}
+                />
+              )}
+              {currentPage === 'system' && <SystemPage key="system" />}
+              {currentPage === 'about' && <AboutPage key="about" />}
+            </AnimatePresence>
+          </div>
+
+          <footer
+            style={{
+              borderTop: `1px solid ${designTokens.colors.rule}`,
+              padding: `${designTokens.spacing.xl}px 0`,
+              marginTop: 0,
+            }}
+          >
+            <div
+              style={{
+                maxWidth: 1200,
+                margin: '0 auto',
+                padding: `0 clamp(24px, 4vw, 64px)`,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      fontFamily: designTokens.fonts.sans,
+                      fontWeight: 600,
+                      fontSize: 11,
+                      letterSpacing: '0.18em',
+                      textTransform: 'uppercase',
+                      color: designTokens.colors.petroleum,
+                      marginBottom: 8,
+                    }}
+                  >
+                    THE IMPORTER
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: designTokens.fonts.serif,
+                      fontSize: 14,
+                      fontStyle: 'italic',
+                      color: designTokens.colors.mist,
+                    }}
+                  >
+                    Intelligence for International Trade
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div
+                    style={{
+                      fontFamily: designTokens.fonts.mono,
+                      fontSize: 10,
+                      color: designTokens.colors.mist,
+                      letterSpacing: '0.08em',
+                    }}
+                  >
+                    &copy; 2025
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: designTokens.colors.slate,
+                      marginTop: 4,
+                    }}
+                  >
+                    A publication by Alejandro Santa Cruz
+                  </div>
+                </div>
+              </div>
+            </div>
+          </footer>
+        </div>
+      );
+    }
+
+    // Render
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<TheImporter currentPageProp="home" articleIdProp="entry01" />);
+  </script>
+</body>
+</html>
